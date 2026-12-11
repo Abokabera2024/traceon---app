@@ -2,13 +2,19 @@ name: TRACEON - Live Groq smoke test
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/live-groq.yml']
 
 permissions:
   contents: read
 
 jobs:
   live-groq:
-    if: github.repository == 'Abokabera2024/traceon---app' && github.ref == 'refs/heads/main'
+    # Run the first configured check once; all subsequent checks are manual.
+    if: >-
+      github.repository == 'Abokabera2024/traceon---app' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || github.event.before == '22ad49df93332ad4d6c4f15d1f3a420b6003919b')
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
@@ -17,7 +23,7 @@ jobs:
           persist-credentials: false
       - name: Send one synthetic query via the TRACEON backend
         env:
-          GROQ_API_KEY: ${{ secrets.TRACEON_TEST_GROQ_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ }}
         run: |
           python3 - <<'PY'
           import json
@@ -25,7 +31,7 @@ jobs:
           from api.groq import process_groq_request
 
           if not os.environ.get("GROQ_API_KEY", "").strip():
-              raise SystemExit("Missing GitHub Actions secret TRACEON_TEST_GROQ_KEY.")
+              raise SystemExit("Missing GitHub Actions secret GROQ.")
 
           model = "openai/gpt-oss-120b"
           payload = {
