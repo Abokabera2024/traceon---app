@@ -1,0 +1,51 @@
+name: TRACEON - Live Groq smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-groq:
+    if: github.repository == 'Abokabera2024/traceon---app' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Send one synthetic query via the TRACEON backend
+        env:
+          GROQ_API_KEY: ${{ secrets.TRACEON_TEST_GROQ_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from api.groq import process_groq_request
+
+          if not os.environ.get("GROQ_API_KEY", "").strip():
+              raise SystemExit("Missing GitHub Actions secret TRACEON_TEST_GROQ_KEY.")
+
+          model = "openai/gpt-oss-120b"
+          payload = {
+              "model": model,
+              "messages": [
+                  {"role": "user", "content": "Briefly explain one use of Raman spectroscopy in forensic ink analysis."}
+              ],
+              "max_completion_tokens": 512,
+          }
+          status, body, _ = process_groq_request(
+              json.dumps(payload).encode(), origin=None, client_ip="traceon-live-smoke"
+          )
+          if status != 200:
+              raise SystemExit(f"Groq request failed (HTTP {status}); no provider body logged.")
+          try:
+              response = json.loads(body)
+              answer = response["choices"][0]["message"]["content"]
+          except (ValueError, KeyError, IndexError, TypeError):
+              raise SystemExit("Groq returned an unexpected response format.") from None
+          if not isinstance(answer, str) or not answer.strip():
+              raise SystemExit("Groq returned an empty answer.")
+          print(f"PASS: TRACEON backend received a nonempty answer from {model}.")
+          PY
