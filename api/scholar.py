@@ -29,6 +29,15 @@ from api._security import (
 
 ScholarFetcher = Callable[[str, Dict[str, str]], Tuple[int, bytes, str]]
 
+class _NoUpstreamRedirects(urllib.request.HTTPRedirectHandler):
+    """Do not forward an allow-listed provider request or its credentials to a new URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_SCHOLAR_OPENER = urllib.request.build_opener(_NoUpstreamRedirects)
+
 
 def _inject_server_credentials(provider: str, target_url: str, accept: str) -> Tuple[str, Dict[str, str]]:
     """Inject server-side scholarly API keys & polite-pool headers without overriding client keys."""
@@ -70,10 +79,12 @@ def default_scholar_fetcher(url: str, headers: Dict[str, str]) -> Tuple[int, byt
     """Fetch scholarly database response with safe redirect handling."""
     req = urllib.request.Request(url=url, method="GET", headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=SCHOLAR_TIMEOUT_SECONDS) as resp:
+        with _SCHOLAR_OPENER.open(req, timeout=SCHOLAR_TIMEOUT_SECONDS) as resp:
             content_type = resp.headers.get("Content-Type", "application/json; charset=utf-8")
             return resp.status, resp.read(), content_type
     except urllib.error.HTTPError as err:
+        if 300 <= err.code < 400:
+            return 502, error_bytes("Scholarly database redirected unexpectedly."), "application/json; charset=utf-8"
         return err.code, error_bytes(f"Scholarly database returned HTTP {err.code}."), "application/json; charset=utf-8"
     except (urllib.error.URLError, TimeoutError):
         return 504, error_bytes("Scholarly database request timed out."), "application/json; charset=utf-8"

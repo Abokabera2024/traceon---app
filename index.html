@@ -4485,7 +4485,7 @@ html[data-theme="light"] .ai-block { background: var(--panel-2); }
     [
       { name: "Google Scholar", url: `https://scholar.google.com/scholar?q=${q}` },
       { name: state.lang === "ar" ? "بنك المعرفة المصري (EKB)" : "Egyptian Knowledge Bank (EKB)", url: `https://www.ekb.eg/ar/web/guest/search?q=${q}` },
-      { name: "PubMed Central", url: `https://pubmed.ncbi.nlm.nih.gov/?term=${q}` },
+      { name: "PubMed / NCBI", url: `https://pubmed.ncbi.nlm.nih.gov/?term=${q}` },
       { name: "Scopus Preview", url: `https://www.scopus.com/results/results.uri?src=s&sot=b&s=${q}` }
     ].forEach(l => wrap.append(createLink(l.url, `↗️ ${l.name}`, "ext-btn")));
   }
