@@ -13,7 +13,8 @@ const { chromium } = require("playwright");
       : route.abort());
     // Use a clearly synthetic corpus so provider uptime and real manuscripts
     // cannot affect this browser-to-Groq integration check.
-    await page.route(base + "/api/scholar**", async route => {
+    const live = process.env.TRACEON_LIVE_SCHOLAR === "1";
+    if (!live) await page.route(base + "/api/scholar**", async route => {
       const target = new URL(route.request().url()).searchParams.get("url") || "";
       if (!target.startsWith("https://www.ebi.ac.uk/europepmc/")) {
         await route.abort();
@@ -39,23 +40,23 @@ const { chromium } = require("playwright");
     await page.waitForFunction(() => window.GROQ_SERVER_PROBE_RESULT !== null);
     assert.equal(await page.evaluate(() => window.GROQ_SERVER_PROBE_RESULT?.ok), true,
       "The TRACEON UI did not detect a configured backend");
-    await page.evaluate(() => {
+    await page.evaluate((source) => {
       for (const input of document.querySelectorAll("#sourceChecks input")) {
-        input.checked = input.value === "europepmc";
+        input.checked = input.value === source;
       }
-    });
+    }, live ? "pmc" : "europepmc");
     await page.locator("#heroSearchInput").fill("forensic ink");
     await page.locator("#heroSearchBtn").click();
     // Wait for the real UI to finish rendering (including its Groq request).
     await page.locator("#results").waitFor({ state: "visible", timeout: 140000 });
-    assert(scholarly.includes(200), "Search fixture did not reach TRACEON");
+    assert(scholarly.includes(200), "The scholarly source did not reach TRACEON");
     assert(ai.includes(200), "Groq did not return HTTP 200 (statuses: " + ai.join(", ") + ")");
     const gap = page.locator("#results .ai-gap p");
     await gap.waitFor({ state: "visible", timeout: 5000 });
     assert((await gap.innerText()).trim().length > 0, "The Groq gap statement was not rendered");
     assert.equal(await page.locator("#groqKey").inputValue(), "", "Browser key field must be empty");
     assert.deepEqual(pageErrors, [], "Unexpected uncaught browser errors");
-    console.log("PASS: Browser search → synthetic corpus → Groq → visible research gap.");
+    console.log(`PASS: Browser search → ${live ? "live PubMed" : "synthetic corpus"} → Groq → visible research gap.`);
   } finally {
     await browser.close();
   }

@@ -14,7 +14,7 @@ jobs:
     # The first rollout runs once; repeat only with the manual dispatch.
     if: >-
       github.repository == 'Abokabera2024/traceon---app' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || github.event.before == '717c176e1f51cd8a75be780b0d6eca2310f9c77b')
+      (github.event_name == 'workflow_dispatch' || github.event.before == '83692616976fefdebb9fe3bcc4d76e9bfcc6d44c')
     runs-on: ubuntu-24.04
     timeout-minutes: 7
     steps:
@@ -28,6 +28,7 @@ jobs:
       - name: Search from the browser through the local TRACEON server
         env:
           GROQ_API_KEY: ${{ secrets.GROQ }}
+          TRACEON_LIVE_SCHOLAR: '1'
         run: |
           test -n "$GROQ_API_KEY" || { echo "Missing GROQ secret"; exit 1; }
           python3 local_server.py > "$RUNNER_TEMP/traceon-server.log" 2>&1 &
