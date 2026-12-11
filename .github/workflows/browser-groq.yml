@@ -1,0 +1,37 @@
+name: TRACEON - Browser search with Groq
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/browser-groq.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    # The first rollout runs once; repeat only with the manual dispatch.
+    if: >-
+      github.repository == 'Abokabera2024/traceon---app' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || github.event.before == '717c176e1f51cd8a75be780b0d6eca2310f9c77b')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned browser runner
+        run: |
+          npm install --no-audit --no-fund --no-save playwright@1.57.0
+          npx --no-install playwright install --with-deps chromium
+      - name: Search from the browser through the local TRACEON server
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ }}
+        run: |
+          test -n "$GROQ_API_KEY" || { echo "Missing GROQ secret"; exit 1; }
+          python3 local_server.py > "$RUNNER_TEMP/traceon-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/api/health >/dev/null
+          env -u GROQ_API_KEY node tests/browser_smoke.cjs
