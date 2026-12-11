@@ -1,0 +1,36 @@
+name: TRACEON full interface checks
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/full-ui.yml', 'tests/ui_matrix.cjs']
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      TRACEON_BROWSER: ${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install browser
+        run: |
+          npm install --no-audit --no-fund --no-save playwright@1.57.0
+          npx --no-install playwright install --with-deps "$TRACEON_BROWSER"
+      - name: Verify interface using synthetic provider responses
+        run: |
+          GROQ_API_KEY=fixture-only-key python3 local_server.py > "$RUNNER_TEMP/traceon-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          curl --retry 15 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/api/health >/dev/null
+          node tests/ui_matrix.cjs
